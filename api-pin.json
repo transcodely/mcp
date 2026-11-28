@@ -4,11 +4,11 @@
     "`command` run in a checkout of `repository` at `ref`. scripts/check-api-parity.mjs",
     "re-runs it and refuses any difference.",
     "",
-    "v5.48.1 (1c05cd87) exports the twenty-three-tool surface: v5.33.0's twenty plus",
-    "translate_captions (billed per source minute per language), restyle_captions and",
-    "set_default_caption_style (both free). The export registers every switch on;",
-    "a deployment with CAPTION_CUE_STYLE_ENABLED off serves twenty-one, without",
-    "restyle_captions and set_default_caption_style (production has it on).",
+    "v5.49.0 (8ededdbc) exports the twenty-seven-tool surface: v5.48.1's twenty-three plus",
+    "upload_captions (free), create_import (a quote, free), get_import (read) and",
+    "start_import (billable, under a spend cap). The export registers every switch on;",
+    "a deployment with CAPTION_CUE_STYLE_ENABLED off serves it without restyle_captions",
+    "and set_default_caption_style (production has it on).",
     "",
     "Re-vendoring must read a DETACHED WORKTREE at that tag, never the shared api",
     "checkout, which other sessions commit to and which sits on master:",
@@ -18,6 +18,6 @@
     "itself — the only mode that verifies the pin."
   ],
   "repository": "https://github.com/transcodely/api.git",
-  "ref": "v5.48.1",
+  "ref": "v5.49.0",
   "command": "go run ./cmd/mcp --dump-tools"
 }
