@@ -62,6 +62,11 @@ export function readPin() {
  * and `set_default_caption_style` are free: a restyle re-cuts existing cues
  * with no ASR, no AI and no processing fee (`internal/services/videos/restyle.go`),
  * and changing the default style rewrites a playlist and charges nothing.
+ * `start_import` reaches `Imports.Start`, which turns each item of a draft
+ * import into a billed hosted video encoded like `create_video_from_url`
+ * under a spend cap; its neighbours `create_import` (a quote only: nothing is
+ * fetched, encoded or charged) and `get_import` (a read) are free, and
+ * `upload_captions` attaches a caption file you already have and is free.
  * `internal/services/presets/` has no ledger, charge or invoice reference —
  * only a cost ESTIMATOR that computes a display figure for a future job.
  *
@@ -74,6 +79,7 @@ export const BILLABLE = new Set([
 	"generate_captions",
 	"generate_highlights",
 	"generate_insights",
+	"start_import",
 	"translate_captions",
 ]);
 
