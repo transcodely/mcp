@@ -55,6 +55,13 @@ export function readPin() {
  * `Videos.GenerateHighlights` (`tools_videos.go:383`), which creates one clip
  * job per highlight through `Jobs.Create`, billed on its clipped minutes at the
  * encoding rate with no processing fee (`internal/services/videos/highlights.go`).
+ * `translate_captions` reaches `Videos.TranslateCaptions`
+ * (`tools_videos.go:434`), which creates the translation job through
+ * `Jobs.Create` and bills it as the captions_translation fee only
+ * (`internal/services/videos/translate.go`). Its neighbours `restyle_captions`
+ * and `set_default_caption_style` are free: a restyle re-cuts existing cues
+ * with no ASR, no AI and no processing fee (`internal/services/videos/restyle.go`),
+ * and changing the default style rewrites a playlist and charges nothing.
  * `internal/services/presets/` has no ledger, charge or invoice reference —
  * only a cost ESTIMATOR that computes a display figure for a future job.
  *
@@ -67,6 +74,7 @@ export const BILLABLE = new Set([
 	"generate_captions",
 	"generate_highlights",
 	"generate_insights",
+	"translate_captions",
 ]);
 
 /** Whether calling this tool costs money. Never inferred from annotations. */
@@ -145,16 +153,44 @@ export function assertNothingDeletes(tools = readTools()) {
 }
 
 /** Small English numerals, so prose reads like prose and still comes from the data. */
-const WORDS = [
+const UNITS = [
 	"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
 	"ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
-	"seventeen", "eighteen", "nineteen", "twenty",
+	"seventeen", "eighteen", "nineteen",
 ];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 
+/** 0..99 in words ("twenty-three"); larger numbers stay digits. */
 export function numberWord(n) {
-	return WORDS[n] ?? String(n);
+	if (!Number.isInteger(n) || n < 0 || n > 99) return String(n);
+	if (n < 20) return UNITS[n];
+	const unit = n % 10;
+	return unit === 0 ? TENS[Math.floor(n / 10)] : `${TENS[Math.floor(n / 10)]}-${UNITS[unit]}`;
 }
+
+/**
+ * A regex alternation matching any count the prose could state: digits, or
+ * numberWord(0..99). Longest words first, so "twenty-three" is read whole and
+ * never as "twenty" — a stale "twenty tools" must not hide inside a fresh one.
+ */
+export const NUMERAL = [
+	"\\d+",
+	...Array.from({ length: 100 }, (_, i) => numberWord(i)).sort((a, b) => b.length - a.length),
+].join("|");
 
 export function capitalize(word) {
 	return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/**
+ * The registry manifest's description, derived from the export so the
+ * listing cannot keep a stale count. scripts/gen-readme.mjs writes it into
+ * server.json and its --check mode fails when it is out of date. The registry
+ * caps descriptions at 100 characters; test/vendored.mjs holds that.
+ */
+export function serverDescription(counts = toolCounts()) {
+	return (
+		`Transcode, host and caption video from a prompt. ${counts.total} tools, ` +
+		`${counts.read} read-only, nothing deletes.`
+	);
 }

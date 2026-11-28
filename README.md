@@ -39,9 +39,9 @@ Then run `/mcp` inside Claude Code and pick **Authenticate** — your browser op
 Any other client that supports remote MCP servers over streamable HTTP works the same way. For headless use (CI, server-side agents), attach a Transcodely API key as a bearer token instead — see the [connect guide](https://www.transcodely.com/docs/guides/mcp).
 
 <!-- BEGIN GENERATED TOOLS — npm run readme:gen -->
-## Tools (20)
+## Tools (23)
 
-Twenty tools: twelve only read, six create something — five of those start work you are billed for, and saving a preset is free — and two overwrite a setting that only affects work created after it. No tool on this surface deletes, cancels, removes or rotates anything.
+Twenty-three tools: twelve only read, seven create something — six of those start work you are billed for, and saving a preset is free — and four overwrite something you already had (see below for exactly what each reaches). No tool on this surface deletes a video, a job, an output, a preset or an ingest rule, cancels running work, or rotates a secret.
 
 | Tool | Effect | What it does |
 |---|---|---|
@@ -54,7 +54,7 @@ Twenty tools: twelve only read, six create something — five of those start wor
 | `get_ingest_rule` | read | Fetch one ingest rule by id (ing_...): its origin, enabled state, filters, the job it submits, and its event/job counts. |
 | `get_job_status` | read | Get a concise status snapshot for a transcoding job by id (job_...): overall status and progress, any error code/message, and per-output status/progress with errors. |
 | `get_output_report` | read | Get the full measurement report for one job output (job_... plus out_...): what the produced file turned out to BE, measured from the written file, and the verdict of comparing that against what the job asked for. |
-| `get_pricing` | read | Return the prices this app pays, in EUR: every chargeable item (encoding per codec, the resolution, quality and feature multipliers, the captions, insights and processing fees, hosting storage and delivery) with its rate and unit, custom: true where this account has a custom rate, and the public list price beside it. |
+| `get_pricing` | read | Return the prices this app pays, in EUR: every chargeable item (encoding per codec, the resolution, quality and feature multipliers, the captions, insights and processing fees, hosting storage, and delivery priced per GB for each delivery region, by the region that served the bytes) with its rate and unit, custom: true where this account has a custom rate, and the public list price beside it. |
 | `get_seo_markup` | read | Get ready-to-paste SEO markup for showing a hosted video (vid_..., ready, public or unlisted) on your own web page at watch_url: schema.org VideoObject JSON-LD (with chapter key moments when the video has insights), a video sitemap entry, and an escaped HTML fragment with the summary, chapter links and full transcript. watch_url is only embedded in the output, never fetched. |
 | `get_transcript` | read | Get the transcript of a hosted video (vid_...) produced by its AI captions, as txt (plain text, the default), md (Markdown with timestamp links) or json (paragraphs, sentences and words with timings). |
 | `get_usage` | read | Return hosting usage and cost for a billing month: videos encoded, encoding minutes, average storage, egress, request counts, and per-line and total cost in EUR. |
@@ -63,10 +63,13 @@ Twenty tools: twelve only read, six create something — five of those start wor
 | `list_ingest_rules` | read | List this app's ingest rules: the standing instructions that turn an object landing in a storage origin into a transcoding job. |
 | `list_jobs` | read | List transcoding jobs for the authenticated app, newest first. |
 | `list_presets` | read | List the encoding presets available to this app: the read-only ones the platform ships and the app's own custom ones. |
-| `set_spend_limit` | overwrites a setting | Set or clear this app's monthly transcoding spend limit, in EUR. |
-| `update_preset` | overwrites a setting | Update a custom preset's settings by id (pst_...). |
+| `restyle_captions` | overwrites | Re-cut a hosted video's existing AI captions (vid_...) into a new cue style without transcribing again: compact (one line of 42 characters, at most 4 s on screen), standard (two lines of 42, at most 7 s) or long (two lines of 50, at most 8 s), with optional explicit limits. |
+| `set_default_caption_style` | overwrites | Make another of a language's existing AI caption styles (compact, standard or long; restyle_captions adds one) its default: the one the player selects for the language, labeled with the language name alone. |
+| `set_spend_limit` | overwrites | Set or clear this app's monthly transcoding spend limit, in EUR. |
+| `translate_captions` | creates work · billable | Translate a hosted video's existing AI captions (vid_...) into other languages (ISO 639-2, e.g. eng, ger, spa; up to 10); nothing is re-transcribed. |
+| `update_preset` | overwrites | Update a custom preset's settings by id (pst_...). |
 
-*Generated from [`tools.json`](./tools.json) by `npm run readme:gen` — do not edit by hand. Read-only: 12. Writing: 8. Billable: 5.*
+*Generated from [`tools.json`](./tools.json) by `npm run readme:gen` — do not edit by hand. Read-only: 12. Writing: 11. Billable: 6.*
 <!-- END GENERATED TOOLS -->
 
 ## What the surface cannot do
@@ -76,7 +79,10 @@ The promise is narrow and literal, and it is checked rather than asserted: `test
 - **Nothing is deleted or cancelled.** No tool removes a video, a job, an output, a preset or a rule, and none stops work that is already queued or running. An agent that decides mid-task to "clean up" has no instrument for it.
 - **Nothing reads key or secret material.** There is no tool for API keys, and the ingest tools deliberately withhold even the prefix-and-last-four hint the REST API exposes: a rule's inbound secret is shown once, at creation, and never by this server. A tool result lands in an agent transcript, so anything a transcript should not carry is not on the surface at all.
 - **Nothing reaches your organization.** Members, plans, invoices, team settings and the admin surface have no tools.
-- **The overwriting pair only ever reaches forward.** `update_preset` and `set_spend_limit` carry `destructiveHint: true`, which in the protocol means "replaces a value" rather than "additive" — not that anything is removed. A preset is read and expanded when a job is *created*, so editing one never reaches a job that already exists; lowering a spend limit blocks the *next* job and never stops one in flight.
+- **The overwriting tools replace a value; none removes a video, a job or an output.** `update_preset`, `set_spend_limit`, `restyle_captions` and `set_default_caption_style` carry `destructiveHint: true`, which in the protocol means "replaces a value" rather than "additive".
+  - `update_preset` and `set_spend_limit` only ever reach forward. A preset is read and expanded when a job is *created*, so editing one never reaches a job that already exists; lowering a spend limit blocks the *next* job and never stops one in flight.
+  - `restyle_captions` does reach an existing video: when the language already has the requested cue style, that style's caption file, transcript and player rendition are replaced when the restyle job completes. Otherwise the new style is added next to the existing one.
+  - `set_default_caption_style` changes which of a language's existing caption styles the player selects. The previous default stays available.
 
 ## Who can change the spend limit
 
@@ -92,7 +98,7 @@ The promise is narrow and literal, and it is checked rather than asserted: `test
 - **Every tool call is scoped to one Transcodely app**, resolved from the session, never from a tool argument. An agent cannot widen its own scope by passing a different id: a job, video, preset or rule belonging to another app reads back as *not found* rather than as a permission error, which would confirm it exists. Connect to `https://mcp.transcodely.com/mcp/app_…` to pin a specific app; the bare URL resolves to your organization's oldest active app.
 - An `ak_…` key presented at a different app's URL is rejected outright.
 - Every call writes the same audit trail as the equivalent REST call.
-- The MCP server is free to connect. Five tools start billable work — `create_job`, `create_video_from_url`, `generate_captions`, `generate_insights` and `generate_highlights` — charged at [the ordinary Transcodely rates](https://www.transcodely.com/pricing). Every other tool is free to call, including the ones that write: saving a preset or setting a spend limit costs nothing. `create_video_from_url` deletes the original source file 7 days after the video is ready unless you pass `retain_source`; a retained source is billed as storage and appears on the invoice as "Retained source videos".
+- The MCP server is free to connect. Six tools start billable work — `create_job`, `create_video_from_url`, `generate_captions`, `generate_insights`, `generate_highlights` and `translate_captions` — charged at [the ordinary Transcodely rates](https://www.transcodely.com/pricing). Every other tool is free to call, including the ones that write: saving a preset, setting a spend limit, restyling captions or changing the default caption style costs nothing. `create_video_from_url` deletes the original source file 7 days after the video is ready unless you pass `retain_source`; a retained source is billed as storage and appears on the invoice as "Retained source videos".
 
 ## Try it
 
@@ -135,7 +141,7 @@ it in turn. Two checks hold that chain:
 |---|---|---|
 | Vendored consistency — counts, annotations, the "nothing deletes" promise, manifest versions, the README naming every tool | `node test/vendored.mjs` | every push and PR |
 | The bridge serves exactly the vendored surface, keyless calls guide | `node test/introspect.mjs` | every push and PR |
-| The README table is regenerated from `tools.json` | `node scripts/gen-readme.mjs --check` | every push and PR |
+| The README table and the `server.json` description are regenerated from `tools.json` | `node scripts/gen-readme.mjs --check` | every push and PR |
 | `tools.json` is byte-exact with the pinned api release | `npm run tools:check` | when a token is available — see below |
 
 To land a tool-surface change:
@@ -167,3 +173,16 @@ the old numbers.
 [`server.json`](./server.json) is the manifest published to the official MCP registry. Its
 `version` must be bumped for a republish to take effect — the registry serves the last
 published version's description, so a description edit with an unchanged version is invisible.
+The registry also refuses a version it already has, so every republish is a new version.
+The description's counts are generated (`npm run readme:gen`), never typed.
+
+To republish, from the repository root, after `npm test` passes on the commit being published:
+
+```bash
+mcp-publisher login dns --domain transcodely.com --private-key <hex seed of the Ed25519 key in the transcodely.com TXT record>
+mcp-publisher publish
+mcp-publisher logout
+```
+
+Success is the new `version` showing as `isLatest` in
+`curl -s 'https://registry.modelcontextprotocol.io/v0/servers?search=transcodely'`.

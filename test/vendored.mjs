@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	BILLABLE,
+	NUMERAL,
 	README_PATH,
 	ROOT,
 	SERVER_JSON_PATH,
@@ -21,6 +22,7 @@ import {
 	numberWord,
 	readExport,
 	readPin,
+	serverDescription,
 	toolCounts,
 } from "../scripts/lib/tools.mjs";
 
@@ -98,8 +100,13 @@ for (const name of BILLABLE) {
 
 // RECON trap 1: the tool count is written out in five places and they have to
 // move together. Here we hold the two that live in this repo.
-const NUMERAL = "\\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty";
-const phrase = new RegExp(`\\b(${NUMERAL}) tools\\b`, "gi");
+//
+// NUMERAL (lib/tools.mjs) covers digits and every word from zero to
+// ninety-nine, longest first: with a list that stopped at "twenty", the
+// "three" of "twenty-three tools" was read as a claim of three, and a stale
+// "twenty tools" next to a real twenty-three could not have been told apart.
+// The leading lookbehind keeps a match from starting inside a hyphenated word.
+const phrase = new RegExp(`(?<![\\w-])(${NUMERAL}) tools\\b`, "gi");
 
 // Every count the prose may legitimately quote: the whole surface, or one of
 // the groups the export defines. Anything else is a stale claim.
@@ -138,7 +145,7 @@ assert.ok(
 // NEAREST the charge word — otherwise "nine only read, four start work you are
 // billed for" is reported against "nine", which is not the claim at fault.
 const CHARGE_COUNT = new RegExp(
-	`\\b(${NUMERAL})\\b(?:(?!\\b(?:${NUMERAL})\\b)[^.\\n\u2014|]){0,45}?`
+	`(?<![\\w-])(${NUMERAL})\\b(?:(?!\\b(?:${NUMERAL})\\b)[^.\\n\u2014|]){0,45}?`
 		+ "(?:billable|billed|charged|costs money)",
 	"gi",
 );
@@ -149,6 +156,30 @@ for (const match of readme.matchAll(CHARGE_COUNT)) {
 		`README quotes "${match[1]}" next to a charge, but ${counts.billable} tools are ` +
 			`billable:\n  ${match[0]}`,
 	);
+}
+
+// A sentence that enumerates the billable tools ("N tools start billable
+// work — a, b and c") must enumerate all of them: the generated table marks a
+// new billable tool on its own row, so the per-line check above passes while
+// the hand-written list silently leaves the new one out.
+const BILLABLE_LIST = new RegExp(`(?<![\\w-])(${NUMERAL}) tools start billable work[^\\n]*`, "gi");
+const lists = [...readme.matchAll(BILLABLE_LIST)];
+assert.ok(lists.length > 0, "README never lists the billable tools by name");
+for (const match of lists) {
+	for (const name of BILLABLE) {
+		assert.ok(
+			match[0].includes(`\`${name}\``),
+			`README's billable-tool list omits ${name}:\n  ${match[0].slice(0, 200)}`,
+		);
+	}
+	for (const tool of tools) {
+		if (isBillable(tool)) continue;
+		const listed = match[0].split("charged at")[0];
+		assert.ok(
+			!listed.includes(`\`${tool.name}\``),
+			`README's billable-tool list names ${tool.name}, which is not billable`,
+		);
+	}
 }
 
 // --- every tool is documented ------------------------------------------------
@@ -166,6 +197,15 @@ assert.equal(
 		"and the npx bridge are the same release",
 );
 assert.match(serverJson.version, /^\d+\.\d+\.\d+$/, "server.json version must be semver");
+
+// The registry description is generated from the export (gen-readme writes
+// it), so a hand edit that keeps a stale count, or a re-vendor without
+// `npm run readme:gen`, fails here as well as in gen-readme --check.
+assert.equal(
+	serverJson.description,
+	serverDescription(counts),
+	"server.json description is not the one derived from tools.json — run: npm run readme:gen",
+);
 
 // The registry schema caps `description` at 100 characters. Finding that out at
 // `mcp-publisher publish` time means a failed release, not a failed test.

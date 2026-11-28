@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Regenerate the README's tool table from tools.json.
+// Regenerate the README's tool table, and server.json's description, from
+// tools.json.
 //
-//   node scripts/gen-readme.mjs            rewrite the generated block
-//   node scripts/gen-readme.mjs --check    fail if it is out of date (CI)
+//   node scripts/gen-readme.mjs            rewrite both
+//   node scripts/gen-readme.mjs --check    fail if either is out of date (CI)
 //
 // The table is never hand-typed. Every cell comes from the vendored export:
 // the name, the title, the effect derived from the MCP annotations, and the
@@ -16,6 +17,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import {
 	README_PATH,
+	SERVER_JSON_PATH,
 	assertBillableAreWrites,
 	assertNothingDeletes,
 	capitalize,
@@ -24,6 +26,7 @@ import {
 	isBillable,
 	numberWord,
 	readTools,
+	serverDescription,
 	toolCounts,
 } from "./lib/tools.mjs";
 
@@ -40,7 +43,7 @@ const END = "<!-- END GENERATED TOOLS -->";
 function effectLabel(tool) {
 	const effect = effectOf(tool);
 	if (effect === "read") return "read";
-	if (effect === "overwrite") return "overwrites a setting";
+	if (effect === "overwrite") return "overwrites";
 	return isBillable(tool) ? "creates work · billable" : "creates · free";
 }
 
@@ -63,8 +66,9 @@ function render() {
 		`${capitalize(numberWord(counts.total))} tools: ${numberWord(counts.read)} only read, ` +
 			`${numberWord(counts.create)} create something — ${numberWord(counts.billable)} of those ` +
 			"start work you are billed for, and saving a preset is free — and " +
-			`${numberWord(counts.overwrite)} overwrite a setting that only affects work created after it. ` +
-			"No tool on this surface deletes, cancels, removes or rotates anything.",
+			`${numberWord(counts.overwrite)} overwrite something you already had (see below for exactly what each reaches). ` +
+			"No tool on this surface deletes a video, a job, an output, a preset or an ingest rule, " +
+			"cancels running work, or rotates a secret.",
 		"",
 		"| Tool | Effect | What it does |",
 		"|---|---|---|",
@@ -87,16 +91,35 @@ if (start < 0 || stop < 0) {
 
 const next = readme.slice(0, start) + render() + readme.slice(stop + END.length);
 
+// server.json is rewritten through JSON.stringify with the repo's two-space
+// indent and trailing newline, so a regenerated file differs from the old one
+// only in the description.
+const serverRaw = readFileSync(SERVER_JSON_PATH, "utf8");
+const serverJson = JSON.parse(serverRaw);
+serverJson.description = serverDescription(toolCounts(readTools()));
+const nextServer = `${JSON.stringify(serverJson, null, 2)}\n`;
+
 if (process.argv.includes("--check")) {
+	let stale = false;
 	if (next !== readme) {
 		console.error(
 			"README.md's tool table is stale — tools.json has moved since it was generated.\n" +
 				"Run: npm run readme:gen",
 		);
-		process.exit(1);
+		stale = true;
 	}
-	console.log("ok: README tool table matches tools.json");
+	if (nextServer !== serverRaw) {
+		console.error(
+			"server.json's description is stale — it must read:\n" +
+				`  ${serverJson.description}\n` +
+				"Run: npm run readme:gen",
+		);
+		stale = true;
+	}
+	if (stale) process.exit(1);
+	console.log("ok: README tool table and server.json description match tools.json");
 } else {
 	writeFileSync(README_PATH, next);
-	console.log("wrote README.md tool table from tools.json");
+	writeFileSync(SERVER_JSON_PATH, nextServer);
+	console.log("wrote README.md tool table and server.json description from tools.json");
 }
