@@ -627,6 +627,80 @@
       }
     },
     {
+      "name": "create_playback_token",
+      "title": "Create playback token",
+      "description": "Mint a playback token that lets one viewer watch a hosted video (vid_..., any visibility, private included) in the hosted player, and return the player link carrying it (player_url): hand that link to the viewer. Optional viewer_id (your own opaque id for the viewer, not an email) records their progress, read back with get_viewer_progress; overlay_text draws a moving text over the video (a deterrent, not DRM); max_resolution caps the rendition; expires_in sets the lifetime (60 to 86400 seconds, default 4 hours); complete_at sets the share that counts as completed (default 0.9). The token is a credential for that viewer: it is not stored and cannot be revoked on its own. Free.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "complete_at": {
+            "description": "Share of the video the viewer must actually play for their progress to count as completed, 0.1 to 1.0. Default 0.9.",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "expires_in": {
+            "description": "Token lifetime in seconds, 60 to 86400. Default 14400 (4 hours). Playback stops at expiry.",
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "max_resolution": {
+            "description": "Highest rendition the player may pick: 480p, 720p, 1080p, 1440p or 2160p. Omit for no cap. No effect where the browser plays HLS natively (Safari, iOS).",
+            "type": "string"
+          },
+          "overlay_text": {
+            "description": "Text the player draws over the video, moving now and then, 1 to 80 characters (e.g. the viewer's email). A deterrent against re-recording, not DRM.",
+            "type": "string"
+          },
+          "video_id": {
+            "description": "Hosted video the token plays (vid_...), any visibility, private included.",
+            "type": "string"
+          },
+          "viewer_id": {
+            "description": "Your own opaque id for the viewer, 1 to 128 characters, no control characters; not an email address or a name. Needed for viewer progress (get_viewer_progress).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "description": "RFC 3339 time the token stops working.",
+            "type": "string"
+          },
+          "player_url": {
+            "description": "Player page carrying the token: hand this link to the viewer. Absent when no player is configured.",
+            "type": "string"
+          },
+          "token": {
+            "description": "The playback token (ptk_...). Not stored by Transcodely and cannot be revoked on its own; treat it as a credential for this one viewer.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "create_preset",
       "title": "Create preset",
       "description": "Create a custom encoding preset for this app: a named, reusable bundle of encoding settings that create_job can reference by slug. Requires a slug (lowercase letters, digits and underscores, 3-64 characters, permanent once created and unique within the app), a name, a container and video/audio settings. Creating a preset changes nothing about jobs that already exist: presets are read and expanded when a job is created, so a preset only affects jobs created after it. Repeating the call with the same slug fails with already_exists rather than creating a second one.",
@@ -3699,6 +3773,101 @@
       }
     },
     {
+      "name": "get_viewer_progress",
+      "title": "Get viewer progress",
+      "description": "Get one viewer's progress through one hosted video (vid_...): playhead position, seconds actually played, percent_played and whether it counts as completed. Recorded only for player pages opened with a playback token carrying that viewer_id (create_playback_token). Answers viewer_progress_not_found when nothing has been recorded yet.",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "description": "Hosted video (vid_...).",
+            "type": "string"
+          },
+          "viewer_id": {
+            "description": "The viewer_id of the playback tokens you issued for this viewer, 1 to 128 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "viewer_id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "complete_threshold": {
+            "description": "The share of the video that completes this record (the token's complete_at, default 0.9).",
+            "type": "number"
+          },
+          "completed": {
+            "description": "Whether percent_played reached complete_threshold. Once true it stays true.",
+            "type": "boolean"
+          },
+          "completed_at": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "duration_seconds": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string"
+          },
+          "percent_played": {
+            "description": "played_seconds / duration_seconds, 0 to 1.",
+            "type": "number"
+          },
+          "played_seconds": {
+            "description": "Seconds actually played, each part counted once; seeking does not add to it.",
+            "type": "number"
+          },
+          "position_seconds": {
+            "description": "Playhead at the last update: where the player resumes on the viewer's next visit.",
+            "type": "number"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          },
+          "viewer_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "video_id",
+          "viewer_id",
+          "position_seconds",
+          "played_seconds",
+          "duration_seconds",
+          "percent_played",
+          "complete_threshold",
+          "completed",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "list_ingest_events",
       "title": "List ingest events",
       "description": "List the storage deliveries this app's ingest rules received, newest first, with what became of each: the bucket and object key, the outcome (received, matched, created, skipped or failed), the REASON for a skip or failure, and the job id when one was created. This is the direct answer to \"I uploaded a file and no job appeared\". Filter by rule_id or status.",
@@ -4575,6 +4744,140 @@
         },
         "required": [
           "presets",
+          "total_count"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "list_videos",
+      "title": "List videos",
+      "description": "List the app's hosted videos (newest first unless order_by says otherwise): id (vid_...), status, visibility, title, tags, duration and, for a ready public or unlisted video, its durable player_url. Filter by status (uploading, processing, ready, error), visibility, tags (has all) and a text query over title, description and tags; sort with order_by (created_at_desc, title_asc, duration_desc, size_desc). Returns total_count and next_offset; pass next_offset back as offset with the same filters for the next page. Use get_video for one video's renditions, captions, highlights and signed links.",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "Maximum videos to return, 1 to 100. Default 20.",
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Number of videos to skip, 0 to 1000000, for the next page: pass next_offset from the previous response, with the same filters and order. Default 0.",
+            "type": "integer"
+          },
+          "order_by": {
+            "description": "Sort order: created_at_desc (newest first, the default), title_asc (A to Z ignoring case, untitled last), duration_desc (longest first) or size_desc (largest stored renditions first).",
+            "type": "string"
+          },
+          "query": {
+            "description": "Text search, 1 to 200 characters: keeps videos whose title, description or any one tag contains it, ignoring case. Matched literally (no wildcards).",
+            "type": "string"
+          },
+          "status": {
+            "description": "Filter by status: uploading, processing, ready or error. Omit for all.",
+            "type": "string"
+          },
+          "tags": {
+            "description": "Keeps only videos carrying EVERY one of these tags (at most 20; exact match, case-sensitive).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "visibility": {
+            "description": "Filter by visibility: public, unlisted or private. Omit for all.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "description": "Pass as offset to fetch the next page. Absent on the last page.",
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "total_count": {
+            "description": "Videos matching the filter, across all pages.",
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "type": "integer"
+          },
+          "videos": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "duration_seconds": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "player_url": {
+                  "description": "Durable player page, for a ready public or unlisted video. Use get_video for the full record, renditions and other links.",
+                  "type": "string"
+                },
+                "ready_at": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "visibility": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "visibility",
+                "created_at"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "videos",
           "total_count"
         ],
         "type": "object"
@@ -6191,6 +6494,318 @@
           "system_preset",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "update_video",
+      "title": "Update video",
+      "description": "Change a hosted video's metadata by id (vid_...): title, description, tags (an empty list removes them), visibility (public, unlisted or private), retain_source and guide_page (on, off or default). Only the fields you supply change. Making a video private takes its player page down; public and unlisted videos play from playback.player_url. retain_source: true keeps the original source past the app's retention window, billed as storage at EUR 0.020 per GB-month (Retained source videos on the invoice). Returns the updated video, as get_video does. Nothing is deleted and nothing is re-encoded.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "New description.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "guide_page": {
+            "description": "The video's guide page: on, off, or default (follow the app's hosting default).",
+            "type": "string"
+          },
+          "id": {
+            "description": "Hosted video to update (vid_...).",
+            "type": "string"
+          },
+          "retain_source": {
+            "description": "true keeps the original source file past the app's retention window (billed as storage at EUR 0.020 per GB-month, Retained source videos on the invoice); false lets it be deleted again, no sooner than 72 hours out, after a warning webhook.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "tags": {
+            "description": "Replaces the video's tags. An empty list removes them all. Omit to leave them unchanged.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "description": "New title.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibility": {
+            "description": "public, unlisted (playable by anyone with the link) or private (no player page; signed links only).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "duration_seconds": {
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "encoding_cost": {
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "guide_page": {
+            "description": "The video's own guide page setting: default (follow the app's hosting default), on or off. Set via the dashboard or VideoService.Update (guide_page).",
+            "type": "string"
+          },
+          "guide_page_enabled": {
+            "description": "Whether the video's guide page is on: guide_page when it is on or off, the app's hosting default when it is default. The page itself (playback.guide_url) exists only when this is true, the video is ready and public or unlisted, and it has ready insights or a generated transcript.",
+            "type": "boolean"
+          },
+          "highlights": {
+            "description": "Highlight clips cut from this video (generate_highlights), in video order. Each moves from pending to ready or failed; a ready one carries playback_url, a short MP4.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "duration_seconds": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                },
+                "end_seconds": {
+                  "type": "number"
+                },
+                "error_code": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "job_id": {
+                  "description": "The clip job that renders it, billed as its clipped minutes at the encoding rate (no processing fee).",
+                  "type": "string"
+                },
+                "playback_url": {
+                  "description": "Fetchable MP4 URL of the clip, present once ready. Signed and short-lived on a token-auth delivery zone, so fetch a fresh one via get_video rather than storing it.",
+                  "type": "string"
+                },
+                "poster_url": {
+                  "type": "string"
+                },
+                "start_seconds": {
+                  "type": "number"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "start_seconds",
+                "end_seconds"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "job_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "object": {
+            "type": "string"
+          },
+          "output_storage_prefix": {
+            "type": "string"
+          },
+          "playback": {
+            "additionalProperties": false,
+            "description": "Where to watch this video. Present once status is \"ready\"; absent while it is still processing. Contains player_url (durable page to hand a human, public/unlisted only) and hls_url with expires_at (short-lived manifest for your own player).",
+            "properties": {
+              "expires_at": {
+                "description": "RFC 3339 time at which hls_url stops working. Absent when hls_url is unsigned and durable. Does not apply to player_url.",
+                "type": "string"
+              },
+              "guide_url": {
+                "description": "Durable, shareable guide page: the player with the video's AI insights (summary, chapters, key points, questions, highlights, terms, topics) and full transcript. Present only when the video's guide page is on (guide_page_enabled), the video is public or unlisted, and it has ready insights or a generated transcript to show. Never expires.",
+                "type": "string"
+              },
+              "hls_url": {
+                "description": "HLS manifest (master.m3u8) for embedding in your own player. Signed and short-lived when the delivery zone uses token auth — see expires_at. Fetch a fresh one via get_video rather than storing it.",
+                "type": "string"
+              },
+              "player_url": {
+                "description": "Durable, shareable player page for this video. Present for public and unlisted videos; never for private ones (the player page does not serve them). Never expires.",
+                "type": "string"
+              }
+            },
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "poster_url": {
+            "description": "Fetchable CDN URL of the poster image. Signed and short-lived on a token-auth delivery zone, so fetch a fresh one via get_video rather than storing it. Absent while the video is still processing, and for a video with no generated poster.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ready_at": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "renditions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bitrate_kbps": {
+                  "maximum": 2147483647,
+                  "minimum": -2147483648,
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "codec": {
+                  "type": "string"
+                },
+                "height": {
+                  "maximum": 2147483647,
+                  "minimum": -2147483648,
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "resolution": {
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "width": {
+                  "maximum": 2147483647,
+                  "minimum": -2147483648,
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "resolution",
+                "codec"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "source_deleted_at": {
+            "description": "When the original source file was deleted. Re-processing then needs a progressive rendition or a fresh upload.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source_expires_at": {
+            "description": "When the original source file will be deleted (renditions and playback are unaffected). Absent when the source is retained, already deleted, or not stored.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source_pinned": {
+            "description": "True when the original source file is retained past the app's retention window. Retained sources are billed as storage (Retained source videos on the invoice).",
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibility": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "status",
+          "visibility",
+          "renditions",
+          "created_at",
+          "source_pinned",
+          "guide_page_enabled",
+          "guide_page"
         ],
         "type": "object"
       }
