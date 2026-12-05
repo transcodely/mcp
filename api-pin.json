@@ -4,9 +4,10 @@
     "`command` run in a checkout of `repository` at `ref`. scripts/check-api-parity.mjs",
     "re-runs it and refuses any difference.",
     "",
-    "v5.49.0 (8ededdbc) exports the twenty-seven-tool surface: v5.48.1's twenty-three plus",
-    "upload_captions (free), create_import (a quote, free), get_import (read) and",
-    "start_import (billable, under a spend cap). The export registers every switch on;",
+    "v5.54.3 (be7f0b45) exports the thirty-one-tool surface: v5.49.0's twenty-seven plus",
+    "list_videos and get_viewer_progress (read), update_video (overwrites, free) and",
+    "create_playback_token (creates, free); list_videos gained query, tags, visibility",
+    "and order_by in 5.54. The export registers every switch on;",
     "a deployment with CAPTION_CUE_STYLE_ENABLED off serves it without restyle_captions",
     "and set_default_caption_style (production has it on).",
     "",
@@ -18,6 +19,6 @@
     "itself — the only mode that verifies the pin."
   ],
   "repository": "https://github.com/transcodely/api.git",
-  "ref": "v5.49.0",
+  "ref": "v5.54.3",
   "command": "go run ./cmd/mcp --dump-tools"
 }

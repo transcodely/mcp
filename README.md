@@ -39,14 +39,15 @@ Then run `/mcp` inside Claude Code and pick **Authenticate** — your browser op
 Any other client that supports remote MCP servers over streamable HTTP works the same way. For headless use (CI, server-side agents), attach a Transcodely API key as a bearer token instead — see the [connect guide](https://www.transcodely.com/docs/guides/mcp).
 
 <!-- BEGIN GENERATED TOOLS — npm run readme:gen -->
-## Tools (27)
+## Tools (31)
 
-Twenty-seven tools: thirteen only read, nine create something — seven of those start work you are billed for, and saving a preset is free — and five overwrite something you already had (see below for exactly what each reaches). No tool on this surface deletes a video, a job, an output, a preset or an ingest rule, cancels running work, or rotates a secret.
+Thirty-one tools: fifteen only read, ten create something — seven of those start work you are billed for, and saving a preset is free — and six overwrite something you already had (see below for exactly what each reaches). No tool on this surface deletes a video, a job, an output, a preset or an ingest rule, cancels running work, or rotates a secret.
 
 | Tool | Effect | What it does |
 |---|---|---|
 | `create_import` | creates · free | Quote a bulk import of many videos into hosting — the tool for "bring my library in" (lessons on another host, a spreadsheet of links). |
 | `create_job` | creates work · billable | Create a transcoding job. |
+| `create_playback_token` | creates · free | Mint a playback token that lets one viewer watch a hosted video (vid_..., any visibility, private included) in the hosted player, and return the player link carrying it (player_url): hand that link to the viewer. |
 | `create_preset` | creates · free | Create a custom encoding preset for this app: a named, reusable bundle of encoding settings that create_job can reference by slug. |
 | `create_video_from_url` | creates work · billable | Ingest a remote https:// video and host it in one call — this is the tool for "transcode and host this, give me a link". |
 | `generate_captions` | creates work · billable | Generate AI captions (subtitles) for a hosted video by id (vid_...). |
@@ -61,19 +62,22 @@ Twenty-seven tools: thirteen only read, nine create something — seven of those
 | `get_transcript` | read | Get the transcript of a hosted video (vid_...) produced by its AI captions, as txt (plain text, the default), md (Markdown with timestamp links) or json (paragraphs, sentences and words with timings). |
 | `get_usage` | read | Return hosting usage and cost for a billing month: videos encoded, encoding minutes, average storage, egress, request counts, and per-line and total cost in EUR. |
 | `get_video` | read | Fetch a hosted video by id (vid_...): status, visibility, title, duration, poster image, encoded renditions (resolution, codec, bitrate, dimensions), and — once status is "ready" — a playback block. |
+| `get_viewer_progress` | read | Get one viewer's progress through one hosted video (vid_...): playhead position, seconds actually played, percent_played and whether it counts as completed. |
 | `list_ingest_events` | read | List the storage deliveries this app's ingest rules received, newest first, with what became of each: the bucket and object key, the outcome (received, matched, created, skipped or failed), the REASON for a skip or failure, and the job id when one was created. |
 | `list_ingest_rules` | read | List this app's ingest rules: the standing instructions that turn an object landing in a storage origin into a transcoding job. |
 | `list_jobs` | read | List transcoding jobs for the authenticated app, newest first. |
 | `list_presets` | read | List the encoding presets available to this app: the read-only ones the platform ships and the app's own custom ones. |
+| `list_videos` | read | List the app's hosted videos (newest first unless order_by says otherwise): id (vid_...), status, visibility, title, tags, duration and, for a ready public or unlisted video, its durable player_url. |
 | `restyle_captions` | overwrites | Re-cut a hosted video's existing AI captions (vid_...) into a new cue style without transcribing again: compact (one line of 42 characters, at most 4 s on screen), standard (two lines of 42, at most 7 s) or long (two lines of 50, at most 8 s), with optional explicit limits. |
 | `set_default_caption_style` | overwrites | Make another of a language's existing AI caption styles (compact, standard or long; restyle_captions adds one) its default: the one the player selects for the language, labeled with the language name alone. |
 | `set_spend_limit` | overwrites | Set or clear this app's monthly transcoding spend limit, in EUR. |
 | `start_import` | creates work · billable | Start a draft bulk import (imp_...) — this spends money: each item becomes a billed hosted video, encoded exactly like create_video_from_url. |
 | `translate_captions` | creates work · billable | Translate a hosted video's existing AI captions (vid_...) into other languages (ISO 639-2, e.g. eng, ger, spa; up to 10); nothing is re-transcribed. |
 | `update_preset` | overwrites | Update a custom preset's settings by id (pst_...). |
+| `update_video` | overwrites | Change a hosted video's metadata by id (vid_...): title, description, tags (an empty list removes them), visibility (public, unlisted or private), retain_source and guide_page (on, off or default). |
 | `upload_captions` | overwrites | Attach a caption file you already have to a hosted video (vid_..., ready or processing) by URL. |
 
-*Generated from [`tools.json`](./tools.json) by `npm run readme:gen` — do not edit by hand. Read-only: 13. Writing: 14. Billable: 7.*
+*Generated from [`tools.json`](./tools.json) by `npm run readme:gen` — do not edit by hand. Read-only: 15. Writing: 16. Billable: 7.*
 <!-- END GENERATED TOOLS -->
 
 ## What the surface cannot do
@@ -81,13 +85,14 @@ Twenty-seven tools: thirteen only read, nine create something — seven of those
 The promise is narrow and literal, and it is checked rather than asserted: `test/vendored.mjs` re-derives it from `tools.json` on every CI run and fails if a future release adds a tool whose name begins with `delete`, `cancel`, `remove`, `purge`, `rotate` or `destroy`.
 
 - **Nothing is deleted or cancelled.** No tool removes a video, a job, an output, a preset or a rule, and none stops work that is already queued or running. An agent that decides mid-task to "clean up" has no instrument for it.
-- **Nothing reads key or secret material.** There is no tool for API keys, and the ingest tools deliberately withhold even the prefix-and-last-four hint the REST API exposes: a rule's inbound secret is shown once, at creation, and never by this server. A tool result lands in an agent transcript, so anything a transcript should not carry is not on the surface at all.
+- **Nothing reads key or secret material.** There is no tool for API keys, and the ingest tools deliberately withhold even the prefix-and-last-four hint the REST API exposes: a rule's inbound secret is shown once, at creation, and never by this server. A tool result lands in an agent transcript, so anything a transcript should not carry is not on the surface at all. The one credential a tool returns is the one you ask it for: `create_playback_token` mints a playback token for one viewer and one video, lasting at most 24 hours (4 by default), inside the player link it returns. It is not stored and cannot be revoked on its own, so hand the link to that viewer only.
 - **Nothing reaches your organization.** Members, plans, invoices, team settings and the admin surface have no tools.
-- **The overwriting tools replace a value; none removes a video, a job or an output.** `update_preset`, `set_spend_limit`, `restyle_captions`, `set_default_caption_style` and `upload_captions` carry `destructiveHint: true`, which in the protocol means "replaces a value" rather than "additive".
+- **The overwriting tools replace a value; none removes a video, a job or an output.** `update_preset`, `set_spend_limit`, `restyle_captions`, `set_default_caption_style`, `upload_captions` and `update_video` carry `destructiveHint: true`, which in the protocol means "replaces a value" rather than "additive".
   - `update_preset` and `set_spend_limit` only ever reach forward. A preset is read and expanded when a job is *created*, so editing one never reaches a job that already exists; lowering a spend limit blocks the *next* job and never stops one in flight.
   - `restyle_captions` does reach an existing video: when the language already has the requested cue style, that style's caption file, transcript and player rendition are replaced when the restyle job completes. Otherwise the new style is added next to the existing one.
   - `set_default_caption_style` changes which of a language's existing caption styles the player selects. The previous default stays available.
   - `upload_captions` attaches a caption file you already have. It adds a track; only when you pass `replace: true` and the video already has an uploaded track of that language and kind does it replace that track (the new one gets a new track id). Without `replace`, a second one is refused with `already_exists`.
+  - `update_video` changes a hosted video's title, description, tags, visibility, source retention and guide page. Nothing is deleted or re-encoded, but making a video `private` takes its public player page down, and `retain_source: true` bills the kept source as storage.
 
 ## Who can change the spend limit
 
@@ -103,11 +108,11 @@ The promise is narrow and literal, and it is checked rather than asserted: `test
 - **Every tool call is scoped to one Transcodely app**, resolved from the session, never from a tool argument. An agent cannot widen its own scope by passing a different id: a job, video, preset or rule belonging to another app reads back as *not found* rather than as a permission error, which would confirm it exists. Connect to `https://mcp.transcodely.com/mcp/app_…` to pin a specific app; the bare URL resolves to your organization's oldest active app.
 - An `ak_…` key presented at a different app's URL is rejected outright.
 - Every call writes the same audit trail as the equivalent REST call.
-- The MCP server is free to connect. Seven tools start billable work — `create_job`, `create_video_from_url`, `generate_captions`, `generate_insights`, `generate_highlights`, `translate_captions` and `start_import` — charged at [the ordinary Transcodely rates](https://www.transcodely.com/pricing). Every other tool is free to call, including the ones that write: saving a preset, setting a spend limit, restyling captions, changing the default caption style or uploading a caption file costs nothing.
+- The MCP server is free to connect. Seven tools start billable work — `create_job`, `create_video_from_url`, `generate_captions`, `generate_insights`, `generate_highlights`, `translate_captions` and `start_import` — charged at [the ordinary Transcodely rates](https://www.transcodely.com/pricing). Every other tool is free to call, including the ones that write: saving a preset, setting a spend limit, restyling captions, changing the default caption style, uploading a caption file, updating a video or minting a playback token costs nothing (a source kept with `retain_source` is billed as storage).
 - A bulk import is two steps. `create_import` only quotes: nothing is fetched or encoded.
 - `start_import` is the step that spends: each item of the draft becomes a hosted video, billed under the spend cap you set, so show the quote and agree the cap first.
 - `create_video_from_url` deletes the original source file 7 days after the video is ready unless you pass `retain_source`; a retained source is billed as storage and appears on the invoice as "Retained source videos".
-- For a signed-in (browser OAuth) user, `create_import`, `start_import` and `upload_captions` need the organization **member** role; `set_spend_limit` still needs owner or admin.
+- For a signed-in (browser OAuth) user, every tool that writes needs the organization **member** role or above, and `set_spend_limit` needs owner or admin. A viewer keeps the read-only tools.
 
 ## Try it
 
